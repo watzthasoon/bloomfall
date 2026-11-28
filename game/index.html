@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BLOOMFALL</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #170f1e; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: #ffe9cf;
+    -webkit-font-smoothing: antialiased;
+  }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+  /* ---------- title screen ---------- */
+  #title {
+    position: fixed; inset: 0; z-index: 10;
+    display: flex; align-items: center; justify-content: flex-start;
+    padding: 0 6vw;
+    background: linear-gradient(90deg,
+      rgba(23, 15, 30, 0.86) 0%,
+      rgba(23, 15, 30, 0.62) 30%,
+      rgba(23, 15, 30, 0.18) 58%,
+      rgba(23, 15, 30, 0.30) 100%);
+    transition: opacity 0.3s ease;
+  }
+  #title.hidden { opacity: 0; pointer-events: none; }
+  #title .card { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; max-width: min(48vw, 560px); }
+  #title h1 {
+    margin: 0;
+    font-size: clamp(42px, 6.4vw, 80px);
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    color: #ffd9a8;
+    text-shadow: 0 0 38px rgba(255, 110, 150, 0.55), 0 8px 28px rgba(0, 0, 0, 0.6);
+  }
+  #title .sub { margin: 0; font-size: clamp(15px, 1.7vw, 20px); letter-spacing: 0.06em; color: #ffb9c9; }
+  #title .pitch { margin: 4px 0 0; max-width: 40ch; font-size: 14px; line-height: 1.55; color: #c9b09a; }
+  #play {
+    margin-top: 10px;
+    padding: 14px 46px;
+    font: inherit; font-size: 19px; font-weight: 700; letter-spacing: 0.08em;
+    color: #2a1120;
+    background: linear-gradient(180deg, #ffdfa8, #ff9f7a);
+    border: 0; border-radius: 999px;
+    cursor: pointer;
+    box-shadow: 0 12px 32px rgba(255, 120, 120, 0.3);
+  }
+  #play:hover { filter: brightness(1.07); }
+  #play:focus-visible { outline: 3px solid #ffd9a8; outline-offset: 3px; }
+  #controls {
+    display: grid; grid-template-columns: auto 1fr; gap: 7px 18px;
+    margin-top: 8px; padding: 12px 16px;
+    font-size: 14px; text-align: left; color: #e8cdb6;
+    background: rgba(28, 14, 24, 0.55);
+    border: 1px solid rgba(255, 190, 150, 0.16);
+    border-radius: 12px;
+  }
+  #controls b { color: #ffe1b3; font-weight: 600; }
+
+  /* ---------- HUD ---------- */
+  #hud { position: fixed; inset: 0; z-index: 5; pointer-events: none; font-size: 15px; }
+  #hud[hidden] { display: none; }
+  .bars { position: absolute; top: 16px; left: 16px; right: 16px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .panel {
+    padding: 10px 14px;
+    background: rgba(28, 14, 24, 0.64);
+    border: 1px solid rgba(255, 190, 150, 0.22);
+    border-radius: 12px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+    backdrop-filter: blur(4px);
+  }
+  .counts { display: flex; gap: 20px; }
+  .count { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .count .value { font-size: 17px; font-weight: 700; color: #ffe6b8; }
+  .goal { text-align: center; font-weight: 600; letter-spacing: 0.05em; color: #ffd9a8; }
+  .goal small { display: block; margin-top: 3px; font-size: 10px; font-weight: 400; letter-spacing: 0.18em; text-transform: uppercase; color: #bda48f; }
+  .score { text-align: right; }
+  .score .value { font-size: 22px; font-weight: 800; color: #ffd9a8; }
+  .score small { display: block; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: #bda48f; }
+
+  #heart {
+    position: absolute; left: 16px; bottom: 16px; width: 236px;
+    padding: 10px 14px;
+    background: rgba(28, 14, 24, 0.64);
+    border: 1px solid rgba(255, 190, 150, 0.22);
+    border-radius: 12px;
+    backdrop-filter: blur(4px);
+  }
+  #heart .label { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #ffc7d6; }
+  #heart .track { height: 10px; border-radius: 999px; overflow: hidden; background: rgba(0, 0, 0, 0.45); }
+  #heart .fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ff6f9c, #ffb3c6); transition: width 0.2s ease; }
+
+  #pack {
+    position: absolute; right: 16px; bottom: 16px; display: grid; gap: 4px;
+    padding: 8px; min-width: 172px;
+  }
+  #pack .slot {
+    display: flex; align-items: center; gap: 8px;
+    padding: 4px 8px; border-radius: 8px;
+    font-size: 13px; color: #e8cdb6;
+  }
+  #pack .slot.selected { background: rgba(255, 190, 150, 0.18); color: #ffe1b3; }
+  #pack .slot kbd {
+    display: inline-block; min-width: 16px; padding: 2px 5px;
+    font: inherit; font-size: 11px; text-align: center; color: #2a1120;
+    background: #d9b78f; border-radius: 4px;
+  }
+  #pack .slot b { margin-left: auto; font-size: 14px; color: #ffe6b8; }
+
+  #crosshair {
+    position: absolute; left: 50%; top: 50%; width: 6px; height: 6px;
+    margin: -3px 0 0 -3px; border-radius: 50%;
+    background: rgba(255, 235, 200, 0.8);
+    box-shadow: 0 0 0 1px rgba(42, 17, 32, 0.55), 0 0 10px rgba(255, 160, 140, 0.5);
+  }
+
+  #hint {
+    position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%);
+    font-size: 12px; letter-spacing: 0.08em; color: rgba(255, 225, 200, 0.65);
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="BLOOMFALL: a floating garden whose blocks grow, where you build up to the Skybloom"></canvas>
+
+<div id="title">
+  <div class="card">
+    <h1>BLOOMFALL</h1>
+    <p class="sub">a garden that grows its own blocks</p>
+    <p class="pitch">Nothing here can be mined. Plant a seed in the soil, wait for the bloom, and harvest a block to stack — climb your own garden up to the Skybloom.</p>
+    <button id="play" type="button">Click to play</button>
+    <div id="controls">
+      <b>WASD</b><span>walk the island</span>
+      <b>Mouse</b><span>look around</span>
+      <b>Space</b><span>jump</span>
+      <b>E</b><span>plant a seed on soil</span>
+      <b>1 / 2 / 3</b><span>timber / crystal / stonebud</span>
+      <b>Click</b><span>harvest a grown plant</span>
+      <b>Right-click</b><span>place a block</span>
+      <b>Esc</b><span>release the mouse</span>
+    </div>
+  </div>
+</div>
+
+<div id="hud" hidden>
+  <div class="bars">
+    <div class="panel counts">
+      <div class="count"><span>Seeds</span><span class="value" id="seeds">8</span></div>
+      <div class="count"><span>Blocks held</span><span class="value" id="blocks">0</span></div>
+      <div class="count"><span>Planting</span><span class="value" id="kind">Timber</span></div>
+    </div>
+    <div class="panel goal">Reach the Skybloom<small>the garden grows you upward</small></div>
+    <div class="panel score"><span class="value" id="score">0</span><small>score</small></div>
+  </div>
+  <div id="heart">
+    <div class="label"><span>Heartbloom</span><span id="health-text">100%</span></div>
+    <div class="track"><div class="fill" id="health-fill"></div></div>
+  </div>
+  <div id="pack" class="panel">
+    <div class="slot selected" data-index="0"><kbd>1</kbd><span>Timber</span><b id="count-timber">0</b></div>
+    <div class="slot" data-index="1"><kbd>2</kbd><span>Crystal</span><b id="count-crystal">0</b></div>
+    <div class="slot" data-index="2"><kbd>3</kbd><span>Stonebud</span><b id="count-stonebud">0</b></div>
+  </div>
+  <div id="crosshair"></div>
+  <div id="hint">E plant · 1/2/3 seed kind · Click harvest · Right-click place</div>
+</div>
+
+<script src="./vendor/three.min.js"></script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
